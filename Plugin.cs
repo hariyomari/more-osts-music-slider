@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BepInEx;
@@ -25,6 +26,8 @@ namespace MoreOSTsMusicSlider
         private Type playerType;
         private string playerId;
         private ConfigEntry<bool> normalize;
+        private Texture2D iconTexture;
+        private Sprite icon;
         private bool quitting;
 
         internal static void Warn(string message, Exception error = null)
@@ -130,6 +133,28 @@ namespace MoreOSTsMusicSlider
                 "Makes More OSTs and More OSTs Plus soundtrack mods respect Risk of Rain 2's music and master volume sliders.",
                 Id, DisplayName);
             ModSettingsManager.AddOption(option, Id, DisplayName);
+
+            try
+            {
+                using var stream = typeof(Plugin).Assembly.GetManifestResourceStream(typeof(Plugin), "icon.png");
+                using var reader = new BinaryReader(stream);
+                icon = CreateIcon(reader.ReadBytes((int)stream.Length));
+                ModSettingsManager.SetModIcon(icon, Id, DisplayName);
+            }
+            catch (Exception ex)
+            {
+                Warn("couldn't load the icon for risk of options", ex);
+            }
+        }
+
+        private Sprite CreateIcon(byte[] png)
+        {
+            iconTexture = new Texture2D(2, 2);
+            if (!iconTexture.LoadImage(png, true))
+                throw new InvalidDataException("couldn't decode icon.png");
+
+            var bounds = new Rect(0, 0, iconTexture.width, iconTexture.height);
+            return Sprite.Create(iconTexture, bounds, new Vector2(0.5f, 0.5f));
         }
 
         private void OnNormalizationChanged(object sender, EventArgs args)
@@ -151,6 +176,10 @@ namespace MoreOSTsMusicSlider
             PlayerVolume.Restore(quitting);
             if (!quitting)
                 harmony.UnpatchSelf();
+            if (icon)
+                Destroy(icon);
+            if (iconTexture)
+                Destroy(iconTexture);
             log = null;
         }
     }

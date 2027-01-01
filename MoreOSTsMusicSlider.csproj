@@ -11,10 +11,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
+    <EmbeddedResource Include="icon.png" />
     <Reference Include="$(Managed)\RoR2.dll" Private="false" />
     <Reference Include="$(Managed)\AK.Wwise.Unity.API.dll" Private="false" />
     <Reference Include="$(Managed)\UnityEngine.dll" Private="false" />
     <Reference Include="$(Managed)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="$(Core)\BepInEx.dll" Private="false" />
     <Reference Include="$(Core)\0Harmony.dll" Private="false" />
     <Reference Include="$(RiskOfOptionsPath)" Private="false" />
@@ -25,9 +27,7 @@
       <Stage>$(IntermediateOutputPath)package</Stage>
     </PropertyGroup>
     <MakeDir Directories="dist" />
-    <Copy SourceFiles="README.md;manifest.json" DestinationFolder="$(Stage)" />
-    <Copy SourceFiles="icon.png" DestinationFolder="$(Stage)" Condition="Exists('icon.png')" />
-    <Delete Files="$(Stage)\icon.png" Condition="!Exists('icon.png')" />
+    <Copy SourceFiles="README.md;manifest.json;icon.png" DestinationFolder="$(Stage)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(Stage)\plugins" />
     <ZipDirectory SourceDirectory="$(Stage)" DestinationFile="dist\hariyomari-$(AssemblyName)-$(Version).zip" Overwrite="true" />
   </Target>
