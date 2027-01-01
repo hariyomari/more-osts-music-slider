@@ -1,7 +1,7 @@
 {
   "name": "MoreOSTsMusicSlider",
   "author": "hariyomari",
-  "version_number": "1.0.0",
+  "version_number": "1.1.0",
   "website_url": "",
   "description": "Makes More OSTs and More OSTs Plus soundtrack mods respect Risk of Rain 2's music and master volume sliders.",
   "dependencies": [

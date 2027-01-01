@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace MoreOSTsMusicSlider
 {
-    [BepInPlugin(Id, DisplayName, "1.0.0")]
+    [BepInPlugin(Id, DisplayName, "1.1.0")]
     [BepInDependency(OptionsId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
     {
