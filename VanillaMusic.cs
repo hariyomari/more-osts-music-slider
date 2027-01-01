@@ -12,8 +12,11 @@ namespace MoreOSTsMusicSlider
 
         public static void Install(Harmony harmony)
         {
-            harmony.Patch(AccessTools.DeclaredMethod(typeof(MusicController), nameof(MusicController.StartIntroMusic)),
-                prefix: new HarmonyMethod(typeof(VanillaMusic), nameof(AllowStart)));
+            var start = AccessTools.DeclaredMethod(typeof(MusicController), nameof(MusicController.StartIntroMusic));
+            if (start == null || SetTrack == null || SetTrack.GetParameters()[0].ParameterType != typeof(MusicTrackDef))
+                throw new System.NotSupportedException("couldn't find the game's music player");
+
+            harmony.Patch(start, prefix: new HarmonyMethod(typeof(VanillaMusic), nameof(AllowStart)));
             harmony.Patch(SetTrack, prefix: new HarmonyMethod(typeof(VanillaMusic), nameof(FilterTrack)));
         }
 

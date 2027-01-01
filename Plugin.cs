@@ -1,22 +1,46 @@
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BepInEx;
 using BepInEx.Bootstrap;
+using BepInEx.Configuration;
+using BepInEx.Logging;
 using HarmonyLib;
+using RiskOfOptions;
+using RiskOfOptions.OptionConfigs;
+using RiskOfOptions.Options;
+using UnityEngine;
 
 namespace MoreOSTsMusicSlider
 {
-    [BepInPlugin(Id, "More OSTs Music Slider", "1.0.0")]
+    [BepInPlugin(Id, DisplayName, "1.0.0")]
+    [BepInDependency(OptionsId, BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal const string Id = "com.hariyomari.moreostsmusicslider";
+        private const string DisplayName = "More OSTs Music Slider";
+        private const string OptionsId = "com.rune580.riskofoptions";
+        private static ManualLogSource log;
         private readonly Harmony harmony = new Harmony(Id);
         private Type playerType;
         private string playerId;
+        private ConfigEntry<bool> normalize;
         private bool quitting;
+
+        internal static void Warn(string message, Exception error = null)
+        {
+            log?.LogWarning(message);
+            if (error != null)
+                log?.LogDebug(error);
+        }
 
         private void Awake()
         {
+            log = Logger;
+            normalize = Config.Bind("General", "NormalizeVolume", false,
+                "Turn down louder songs without boosting quiet ones. " +
+                "It takes a moment to measure each song the first time you hear it.");
+            GameMusicVolume.SetFocus(Application.isFocused);
             AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoad;
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
                 TryPatch(assembly);
@@ -36,10 +60,11 @@ namespace MoreOSTsMusicSlider
             if (name != "OriginalSoundTrack" && name != "MixedOST")
                 return;
 
+            string player = "more osts";
             try
             {
                 var type = assembly.GetType("OriginalSoundTrack.OriginalSoundTrack");
-                if (type == null || type.GetField("oldMusicVolume", AccessTools.all) == null)
+                if (type == null)
                     return;
 
                 var metadata = MetadataHelper.GetMetadata(type);
@@ -47,15 +72,25 @@ namespace MoreOSTsMusicSlider
                     metadata?.GUID != "com.jasoncreatesblep.moreostsmodplus")
                     return;
 
-                PlayerVolume.Install(harmony, type);
+                player = (metadata.GUID == "com.mrcountermax.moreostsmod" ? "more osts " : "more osts plus ")
+                    + metadata.Version;
+                if (type.GetField("oldMusicVolume", AccessTools.all)?.FieldType != typeof(string))
+                    throw new NotSupportedException("couldn't find the original volume setting");
+
+                PlayerVolume.Install(harmony, type, normalize.Value);
                 playerType = type;
                 playerId = metadata.GUID;
                 Logger.LogInfo($"the music and master sliders now control {metadata.Name} {metadata.Version}");
             }
+            catch (NotSupportedException ex)
+            {
+                harmony.UnpatchSelf();
+                Warn($"{ex.Message}, skipping {player}");
+            }
             catch (Exception ex)
             {
                 harmony.UnpatchSelf();
-                Logger.LogError($"couldn't get {name} to follow the music and master sliders\n{ex}");
+                Logger.LogError($"couldn't get {player} to follow the music and master sliders\n{ex}");
             }
         }
 
@@ -65,24 +100,58 @@ namespace MoreOSTsMusicSlider
             if (playerType == null || !Chainloader.PluginInfos.TryGetValue(playerId, out var info)
                 || !playerType.IsInstanceOfType(info.Instance))
             {
+                PlayerVolume.Restore(false);
+                harmony.UnpatchSelf();
                 Logger.LogInfo("no supported soundtrack found, leaving the game's audio alone");
                 enabled = false;
                 return;
             }
 
             AccessTools.DeclaredMethod(playerType, "UpdateVolume").Invoke(info.Instance, null);
+            normalize.SettingChanged += OnNormalizationChanged;
+            if (Chainloader.PluginInfos.ContainsKey(OptionsId))
+            {
+                try
+                {
+                    RegisterOptions();
+                }
+                catch (Exception ex)
+                {
+                    Warn("couldn't add volume normalization to risk of options, you can still change it in the config", ex);
+                }
+            }
         }
 
-        private void Update() => PlayerVolume.Refresh();
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RegisterOptions()
+        {
+            var option = new CheckBoxOption(normalize, new CheckBoxConfig { name = "Volume normalization" });
+            ModSettingsManager.SetModDescription(
+                "Makes More OSTs and More OSTs Plus soundtrack mods respect Risk of Rain 2's music and master volume sliders.",
+                Id, DisplayName);
+            ModSettingsManager.AddOption(option, Id, DisplayName);
+        }
+
+        private void OnNormalizationChanged(object sender, EventArgs args)
+        {
+            PlayerVolume.SetNormalization(normalize.Value);
+        }
+
+        private void Update() => PlayerVolume.Refresh(Time.unscaledDeltaTime);
+
+        private void OnApplicationFocus(bool focused) => GameMusicVolume.SetFocus(focused);
 
         private void OnApplicationQuit() => quitting = true;
 
         private void OnDestroy()
         {
             AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoad;
+            if (normalize != null)
+                normalize.SettingChanged -= OnNormalizationChanged;
             PlayerVolume.Restore(quitting);
             if (!quitting)
                 harmony.UnpatchSelf();
+            log = null;
         }
     }
 }
