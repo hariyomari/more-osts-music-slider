@@ -80,7 +80,7 @@ namespace MoreOSTsMusicSlider
         private void OnDestroy()
         {
             AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoad;
-            PlayerVolume.Restore();
+            PlayerVolume.Restore(quitting);
             if (!quitting)
                 harmony.UnpatchSelf();
         }

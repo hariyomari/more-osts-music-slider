@@ -25,6 +25,7 @@ namespace MoreOSTsMusicSlider
                 || player.GetField("globalMusicVolume", AccessTools.all)?.FieldType != typeof(ConfigEntry<float>))
                 throw new NotSupportedException("couldn't find the expected volume controls in this version of more osts");
 
+            VanillaMusic.Install(harmony);
             var filter = new HarmonyMethod(typeof(PlayerVolume), nameof(KeepMusicSetting));
             harmony.Patch(AccessTools.DeclaredMethod(player, "Update"), transpiler: filter);
             harmony.Patch(AccessTools.DeclaredMethod(player, "OnDestroy"), transpiler: filter);
@@ -60,6 +61,7 @@ namespace MoreOSTsMusicSlider
             trackVolume = ___currentMusicVolume;
             modPercent = ___globalMusicVolume.Value;
             write(GameVolume.Scale(trackVolume, modPercent));
+            VanillaMusic.Suppress();
             return false;
         }
 
@@ -69,10 +71,10 @@ namespace MoreOSTsMusicSlider
                 write(GameVolume.Scale(trackVolume, modPercent));
         }
 
-        public static void Restore()
+        public static void Restore(bool quitting)
         {
             write = null;
-            GameVolume.Restore();
+            VanillaMusic.Restore(quitting);
         }
     }
 }
